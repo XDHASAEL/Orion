@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Inventario Orión</title>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://fjrfhxvsqhooxxwixuhk.supabase.co wss://fjrfhxvsqhooxxwixuhk.supabase.co; object-src 'none'; base-uri 'none'">
+<title>Inventario Eclipse</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <style>
 :root{--bg:#0b0f12;--card:#161b22;--bd:#30363d;--mut:#8b949e;--ac:#2b78a0;--ok:#238636}
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-body{background:var(--bg);color:#fff;padding:15px}
+body{color:#fff;padding:15px;background-color:var(--bg);background-image:radial-gradient(1px 1px at 12% 18%,#fffa 50%,transparent 51%),radial-gradient(1px 1px at 68% 42%,#fff9 50%,transparent 51%),radial-gradient(1.5px 1.5px at 40% 76%,#fff8 50%,transparent 51%),radial-gradient(1px 1px at 88% 88%,#fff7 50%,transparent 51%),radial-gradient(1px 1px at 30% 55%,#ffb3476e 50%,transparent 51%),radial-gradient(ellipse at 50% -10%,#2a1654 0%,var(--bg) 65%);background-attachment:fixed}
 .wrap{max-width:600px;margin:0 auto}
 .view{display:none}.view.on{display:block}
 button,input,select{font-size:14px;color:#fff}
@@ -19,7 +21,7 @@ h1{font-size:24px}
 .row{display:flex;gap:8px;align-items:center}
 .ic{background:var(--card);border:1px solid var(--bd);border-radius:50%;width:42px;height:42px;cursor:pointer}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.cat{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:30px 10px;cursor:pointer;font-weight:700;font-size:18px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.cat{transition:transform .2s,box-shadow .2s,border-color .2s;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:30px 10px;cursor:pointer;font-weight:700;font-size:18px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
 .cat small{font-size:12px;color:var(--mut);font-weight:400}
 label{display:block;font-size:12px;color:var(--mut);font-weight:600;margin:10px 0 4px}
 input,select{width:100%;padding:10px;background:#0d1117;border:1px solid var(--bd);border-radius:6px}
@@ -41,11 +43,20 @@ input,select{width:100%;padding:10px;background:#0d1117;border:1px solid var(--b
 .err{color:#ff7b72}
 .empty{padding:24px;text-align:center;color:var(--mut)}
 .hide{display:none!important}
+
+.logo{display:flex;align-items:center;gap:12px}
+.sol{width:34px;height:34px;border-radius:50%;background:#05070a;position:relative;flex:none;box-shadow:0 0 12px 4px rgba(255,170,60,.7),0 0 28px 10px rgba(255,120,30,.35);animation:corona 4s ease-in-out infinite}
+.sol::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid rgba(255,190,100,.5);animation:orbita 12s linear infinite}
+@keyframes corona{50%{box-shadow:0 0 16px 6px rgba(255,170,60,.9),0 0 36px 14px rgba(255,120,30,.45)}}
+@keyframes orbita{to{transform:rotate(360deg)}}
+.cat:hover,.cat:focus-visible{border-color:#ffb347;box-shadow:0 0 18px rgba(255,160,60,.35);transform:translateY(-2px)}
+.box{box-shadow:0 0 0 1px rgba(255,170,60,.08),0 8px 24px rgba(0,0,0,.4)}
+@media (prefers-reduced-motion:reduce){.sol,.sol::after{animation:none}.cat{transition:none}}
 </style></head><body>
 <div class="wrap">
 
 <section class="view center on" id="v-login">
-<form class="box" id="f-login"><h1>⭐ Orión</h1>
+<form class="box" id="f-login"><h1 class="logo"><span class="sol" aria-hidden="true"></span>Eclipse</h1>
 <label for="le">Correo</label><input id="le" type="email" autocomplete="email" required>
 <label for="lp">Contraseña</label><input id="lp" type="password" minlength="6" autocomplete="current-password" required>
 <p class="st err" id="lmsg"></p>
@@ -65,7 +76,7 @@ input,select{width:100%;padding:10px;background:#0d1117;border:1px solid var(--b
 <button class="link" data-a="out">Salir</button></div></section>
 
 <section class="view" id="v-home">
-<div class="top"><div><h1>⭐ Orión</h1><div class="st" id="who" style="text-align:left"></div></div>
+<div class="top"><div><h1 class="logo"><span class="sol" aria-hidden="true"></span>Eclipse</h1><div class="st" id="who" style="text-align:left"></div></div>
 <div class="row"><button class="ic hide" id="bstat" data-a="stats" title="Resumen" aria-label="Resumen">📊</button><button class="ic" id="bman" data-a="manage" title="Configuración" aria-label="Configuración">⚙️</button>
 <button class="ic" data-a="out" title="Salir" aria-label="Salir">🔒</button></div></div>
 <div class="grid" id="grid"></div>
@@ -220,7 +231,7 @@ function drawProds(){
  const s=$('q').value.toLowerCase().trim(),w=can();
  const arr=items.filter(p=>[p.nombre,p.codigo,p.tallas].some(v=>(v||'').toLowerCase().includes(s)));
  $('tot').textContent=`${items.length} artículos · ${items.reduce((n,p)=>n+p.stock,0)} uds en total`;
- $('plist').innerHTML=arr.map(p=>`<div class="item"><img src="${E(p.foto&&p.foto.startsWith('data:image/')?p.foto:PH)}" alt="">
+ $('plist').innerHTML=arr.map(p=>`<div class="item"><img src="${E(p.foto&&/^data:image\/jpeg;base64,/.test(p.foto)?p.foto:PH)}" alt="">
 <div class="inf"><b>${E(p.nombre)}</b><small>${E(p.codigo)} · Tallas: ${E(p.tallas)}${me.rol==='admin'?' · '+money(p.precio):''}</small>
 <div class="qty ${p.stock<=2?'low':''}"><button data-a="minus" data-id="${p.id}" aria-label="Restar uno">−</button><span>Stock: ${p.stock}${p.stock<=2?' ⚠':''}</span>${w?`<button data-a="plus" data-id="${p.id}" aria-label="Sumar uno">+</button>`:''}<button data-a="nmov" data-id="${p.id}" aria-label="Cantidad">±</button></div></div>
 ${w?`<button class="x ed" data-a="eprod" data-id="${p.id}" aria-label="Editar">✏️</button><button class="x" data-a="dprod" data-id="${p.id}" aria-label="Eliminar">✕</button>`:''}</div>`).join('')||'<p class="empty">Sin resultados.</p>'}
