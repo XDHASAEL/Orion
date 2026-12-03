@@ -51,17 +51,40 @@ input,select{width:100%;padding:10px;background:#0d1117;border:1px solid var(--b
 @keyframes orbita{to{transform:rotate(360deg)}}
 .cat:hover,.cat:focus-visible{border-color:#ffb347;box-shadow:0 0 18px rgba(255,160,60,.35);transform:translateY(-2px)}
 .box{box-shadow:0 0 0 1px rgba(255,170,60,.08),0 8px 24px rgba(0,0,0,.4)}
-@media (prefers-reduced-motion:reduce){.sol,.sol::after{animation:none}.cat{transition:none}}
+
+.splash{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;transition:opacity .6s,visibility .6s}
+.splash.off{opacity:0;visibility:hidden}
+.stage{position:relative;width:200px;height:200px;display:flex;align-items:center;justify-content:center}
+.stage .ring{position:absolute;width:90px;height:90px;border-radius:50%;border:2px solid rgba(255,170,60,.6);opacity:0;animation:tx 2.4s ease-out infinite}
+.stage .ring:nth-child(2){animation-delay:.8s}.stage .ring:nth-child(3){animation-delay:1.6s}
+@keyframes tx{0%{transform:scale(1);opacity:.8}100%{transform:scale(2.2);opacity:0}}
+.sol.big{width:90px;height:90px;position:relative;z-index:1}
+.tx{font:12px monospace;color:var(--mut);letter-spacing:.14em}
+.dots{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.bar{width:160px;height:2px;background:#1f2223;overflow:hidden;border-radius:2px}
+.bar::after{content:"";display:block;height:100%;width:40%;background:linear-gradient(90deg,transparent,#ffb347,transparent);animation:load 1.4s ease-in-out infinite}
+@keyframes load{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.tx-box{position:relative;overflow:hidden}
+.tx-box::after{content:"";position:absolute;left:0;right:0;height:60px;top:-60px;background:linear-gradient(transparent,rgba(255,170,60,.18),transparent);animation:scan 5s linear infinite;pointer-events:none}
+.tx-box.busy::after{animation-duration:1.2s;background:linear-gradient(transparent,rgba(255,170,60,.4),transparent)}
+@keyframes scan{to{top:100%}}
+@media (prefers-reduced-motion:reduce){.sol,.sol::after,.stage .ring,.bar::after,.dots,.tx-box::after{animation:none}.cat{transition:none}}
 </style></head><body>
+<div class="splash" id="splash" role="status" aria-live="polite">
+<div class="stage"><span class="ring"></span><span class="ring"></span><span class="ring"></span><span class="sol big"></span></div>
+<p class="tx">ESTABLECIENDO ENLACE<span class="dots">...</span></p>
+<div class="bar"></div></div>
 <div class="wrap">
 
 <section class="view center on" id="v-login">
-<form class="box" id="f-login"><h1 class="logo"><span class="sol" aria-hidden="true"></span>Eclipse</h1>
+<form class="box tx-box" id="f-login"><h1 class="logo"><span class="sol" aria-hidden="true"></span>Eclipse</h1>
 <label for="le">Correo</label><input id="le" type="email" autocomplete="email" required>
 <label for="lp">Contraseña</label><input id="lp" type="password" minlength="6" autocomplete="current-password" required>
 <p class="st err" id="lmsg"></p>
 <button class="btn" id="lbtn">Entrar</button>
-<button type="button" class="link" id="ltoggle">Crear cuenta nueva</button></form>
+<button type="button" class="link" id="ltoggle">Crear cuenta nueva</button>
+<button type="button" class="link" id="lforgot">¿Olvidaste tu contraseña?</button></form>
 </section>
 
 <section class="view center" id="v-setup"><div class="box"><h1>Bienvenido</h1>
@@ -77,7 +100,7 @@ input,select{width:100%;padding:10px;background:#0d1117;border:1px solid var(--b
 
 <section class="view" id="v-home">
 <div class="top"><div><h1 class="logo"><span class="sol" aria-hidden="true"></span>Eclipse</h1><div class="st" id="who" style="text-align:left"></div></div>
-<div class="row"><button class="ic hide" id="bstat" data-a="stats" title="Resumen" aria-label="Resumen">📊</button><button class="ic" id="bman" data-a="manage" title="Configuración" aria-label="Configuración">⚙️</button>
+<div class="row"><button class="ic" data-a="foto" title="Buscar por foto" aria-label="Buscar por foto">📷</button><button class="ic hide" id="bstat" data-a="stats" title="Resumen" aria-label="Resumen">📊</button><button class="ic" id="bman" data-a="manage" title="Configuración" aria-label="Configuración">⚙️</button>
 <button class="ic" data-a="out" title="Salir" aria-label="Salir">🔒</button></div></div>
 <div class="grid" id="grid"></div>
 </section>
@@ -114,13 +137,20 @@ input,select{width:100%;padding:10px;background:#0d1117;border:1px solid var(--b
 <div class="list" id="plist"></div>
 </section>
 
+<section class="view" id="v-foto">
+<div class="top"><div><button class="link" data-a="home">‹ Inicio</button><h1>Buscar por foto</h1></div></div>
+<div class="box"><p class="st" style="text-align:left">Toma o sube una foto del artículo. Te muestro los productos más parecidos con su porcentaje de similitud. Solo se comparan artículos que tienen foto.</p>
+<input id="fq" type="file" accept="image/*" style="margin-top:8px"></div>
+<div class="list" id="fres"></div>
+</section>
+
 <section class="view" id="v-stats">
 <div class="top"><div><button class="link" data-a="home">‹ Volver</button><h1>Resumen</h1></div>
 <button class="pill" data-a="csv">Exportar CSV</button></div>
 <div class="box"><b id="sm" style="text-transform:capitalize"></b>
 <div class="grid" style="margin-top:12px"><div><div class="st">Unidades vendidas</div><h1 id="su" style="text-align:center">-</h1></div>
 <div><div class="st">Ventas registradas</div><h1 id="sv" style="text-align:center">-</h1></div></div>
-<div class="st" style="margin-top:10px">Ingresos del mes: <b id="si">-</b></div></div>
+<div class="st" style="margin-top:10px">Ingresos del mes (MXN): <b id="si">-</b></div></div>
 <div class="st">Más vendidos del mes</div><div class="list" id="stop"></div>
 <div class="row" style="margin:16px 0 8px"><label for="th" style="margin:0;white-space:nowrap">Poco stock: hasta</label><input id="th" type="number" min="0" value="2" style="width:80px"><span class="st">uds</span></div>
 <div class="list" id="slow"></div>
@@ -143,10 +173,16 @@ const msg=t=>$('lmsg').textContent=t;
 const tr=m=>({'Invalid login credentials':'Correo o contraseña incorrectos.','User already registered':'Ese correo ya está registrado.'}[m]||m);
 
 /* ---------- Arranque y sesión ---------- */
+function hideSplash(){$('splash').classList.add('off')}
+setTimeout(hideSplash,8000);
 (async()=>{
- if(!window.supabase)return msg('No cargó la librería. Revisa tu internet y recarga.');
- sb=supabase.createClient(URL_,KEY);
- try{const{data:{session}}=await sb.auth.getSession();if(session)await enter()}catch(e){msg(e.message)}
+ const t0=Date.now();
+ try{
+  if(!window.supabase)return msg('No cargó la librería. Revisa tu internet y recarga.');
+  sb=supabase.createClient(URL_,KEY);
+  const{data:{session}}=await sb.auth.getSession();if(session)await enter()
+ }catch(e){msg(e.message)}
+ finally{setTimeout(hideSplash,Math.max(0,1600-(Date.now()-t0)))}
 })();
 
 async function enter(){
@@ -159,14 +195,14 @@ async function enter(){
  listen();go('home')}
 
 $('ltoggle').onclick=()=>{reg=!reg;$('lbtn').textContent=reg?'Crear cuenta':'Entrar';$('ltoggle').textContent=reg?'Ya tengo cuenta':'Crear cuenta nueva';msg('')};
-$('f-login').onsubmit=async e=>{e.preventDefault();msg('');const b=$('lbtn');b.disabled=true;
+$('f-login').onsubmit=async e=>{e.preventDefault();msg('');const b=$('lbtn');b.disabled=true;b.textContent='Transmitiendo…';$('f-login').classList.add('busy');
  try{if(!sb)throw Error('Sin conexión con el servidor.');
   const c={email:$('le').value.trim(),password:$('lp').value};
   const r=reg?await sb.auth.signUp(c):await sb.auth.signInWithPassword(c);
   if(r.error)throw r.error;
   if(!r.data.session)throw Error('Cuenta creada. Confirma tu correo e inicia sesión.');
   $('lp').value='';await enter()
- }catch(err){msg(tr(err.message))}finally{b.disabled=false}};
+ }catch(err){msg(tr(err.message))}finally{b.disabled=false;b.textContent=reg?'Crear cuenta':'Entrar';$('f-login').classList.remove('busy')}};
 
 $('f-setup').onsubmit=async e=>{e.preventDefault();$('sb').disabled=true;
  try{await q(sb.rpc('crear_organizacion',{p_org:$('so').value.trim(),p_nombre:$('sn').value.trim()}));await enter()}
@@ -195,6 +231,7 @@ async function drawManage(){
 
 async function act(a,el){const id=el.dataset.id;try{switch(a){
  case'reload':location.reload();break;
+ case'foto':go('foto');break;
  case'home':go('home');break;
  case'manage':go('manage');break;case'stats':go('stats');break;case'csv':exportCsv();break;case'corr':await corregir(id);break;
  case'out':await salir();break;
@@ -295,6 +332,67 @@ async function corregir(id){
  const mo=prompt('Motivo de la corrección:')||'';
  const s=await q(sb.rpc('corregir_movimiento',{p_id:Number(id),p_cantidad:c,p_motivo:mo}));
  alert('Corregido. Stock actual: '+s);await drawStats()}
+
+/* ---------- Recuperar contraseña ---------- */
+$('lforgot').onclick=async()=>{const em=$('le').value.trim();
+ if(!em)return msg('Escribe tu correo arriba.');
+ if(!sb)return msg('Sin conexión con el servidor.');
+ try{const{error}=await sb.auth.resetPasswordForEmail(em);if(error)throw error;msg('Te enviamos un enlace para cambiar tu contraseña.')}
+ catch(err){msg(tr(err.message))}};
+
+/* ---------- Búsqueda por foto ---------- */
+const fpc=new Map();
+const lum=(g,a)=>0.299*g[a]+0.587*g[a+1]+0.114*g[a+2];
+function fingerprint(src){
+ return new Promise((ok,ko)=>{
+  const isFile=src instanceof Blob,url=isFile?URL.createObjectURL(src):src,i=new Image();
+  i.onload=()=>{if(isFile)URL.revokeObjectURL(url);
+   const c1=document.createElement('canvas');c1.width=9;c1.height=8;
+   const x1=c1.getContext('2d',{willReadFrequently:true});x1.drawImage(i,0,0,9,8);
+   const g=x1.getImageData(0,0,9,8).data,h=[];
+   for(let r=0;r<8;r++)for(let k=0;k<8;k++){const a=(r*9+k)*4;h.push(lum(g,a)>lum(g,a+4)?1:0)}
+   const c2=document.createElement('canvas');c2.width=32;c2.height=32;
+   const x2=c2.getContext('2d',{willReadFrequently:true});x2.drawImage(i,0,0,32,32);
+   const d=x2.getImageData(0,0,32,32).data,hist=new Float32Array(64);
+   for(let p=0;p<d.length;p+=4){hist[((d[p]>>6)<<4)|((d[p+1]>>6)<<2)|(d[p+2]>>6)]++}
+   for(let k=0;k<64;k++)hist[k]/=1024;
+   ok({h,hist})};
+  i.onerror=()=>{if(isFile)URL.revokeObjectURL(url);ko(Error('No se pudo leer la imagen.'))};
+  i.src=url})}
+function similitud(a,b){
+ let d=0;for(let k=0;k<64;k++)if(a.h[k]!==b.h[k])d++;
+ let inter=0;for(let k=0;k<64;k++)inter+=Math.min(a.hist[k],b.hist[k]);
+ return Math.round((0.6*(1-d/64)+0.4*inter)*100)}
+function consejo(s){
+ if(s>=85)return 'Muy parecido: probablemente es el mismo modelo. Revisa código y talla antes de sumar stock.';
+ if(s>=70)return 'Parecido: podría ser una variante del mismo modelo (otro color o talla).';
+ if(s>=55)return 'Algo parecido: compara bien antes de decidir.';
+ return 'Poco parecido.'}
+$('fq').onchange=e=>{const f=e.target.files[0];if(f)fotoBuscar(f);e.target.value=''};
+async function fotoBuscar(file){
+ const out=$('fres');out.innerHTML='<p class="empty">Analizando la foto…</p>';
+ try{
+  const qf=await fingerprint(file);
+  const[prods,ss]=await Promise.all([
+   q(sb.from('productos').select('id,codigo,nombre,tallas,stock,foto,seccion_id').not('foto','is',null)),
+   q(sb.from('secciones').select('id,icono,nombre'))]);
+  const secs=Object.fromEntries(ss.map(x=>[x.id,x]));
+  const res=[];
+  for(const p of prods){
+   if(!p.foto||!/^data:image\//.test(p.foto))continue;
+   let c=fpc.get(p.id);
+   if(!c||c.foto!==p.foto){c={foto:p.foto,f:await fingerprint(p.foto)};fpc.set(p.id,c)}
+   res.push({p,s:similitud(qf,c.f)})}
+  res.sort((a,b)=>b.s-a.s);
+  const top=res.filter(r=>r.s>=40).slice(0,10);
+  if(!top.length){out.innerHTML='<p class="empty">No encontré artículos parecidos (mínimo 40%). Prueba con otra foto o agrega fotos a tus artículos.</p>';return}
+  out.innerHTML=`<div class="st" style="text-align:left;padding:10px 12px">Mejores coincidencias de ${res.length} artículos con foto</div>`+top.map(({p,s})=>{
+   const sc=secs[p.seccion_id]||{};
+   return `<div class="item"><img src="${E(p.foto)}" alt=""><div class="inf"><b>${E(p.nombre)}</b>
+<small>${E(p.codigo)} · ${E(sc.icono||'')} ${E(sc.nombre||'')} · Tallas: ${E(p.tallas)}</small>
+<small>${s}% parecido · Stock: ${p.stock}</small><small>${E(consejo(s))}</small></div>
+<b style="color:${s>=85?'#7ee787':s>=70?'#f39c12':'var(--mut)'}">${s}%</b></div>`}).join('')
+ }catch(err){out.innerHTML=`<p class="empty err">${E(err.message)}</p>`}}
 
 /* ---------- Tiempo real ---------- */
 function listen(){if(ch)return;
