@@ -249,6 +249,7 @@ async function act(a,el){const id=el.dataset.id;try{switch(a){
  case'vmin':vmin(id);break;
  case'foto':go('foto');break;
  case'more':await loadProds(false);break;
+ case'elim':await eliminar(id);break;
  case'vender':await abrirVenta();break;
  case'imprimir':window.print();break;
  case'home':go('home');break;
@@ -352,7 +353,7 @@ async function drawStats(){
   $('su').textContent=vs.reduce((n,x)=>n+x.cantidad,0);$('sv').textContent=vs.length;
   $('si').textContent=money(vs.reduce((n,x)=>n+x.cantidad*Number(x.precio||0),0));
   const pers=await q(sb.from('perfiles').select('id,nombre')),who=Object.fromEntries(pers.map(p=>[p.id,p.nombre||'Usuario']));
-  $('smov').innerHTML=all.sort((a,b)=>b.id-a.id).slice(0,50).map(x=>`<div class="item"><div class="inf"><b style="${x.anulado?'text-decoration:line-through':''}">${x.tipo==='venta'?'Venta':'Entrada'} · ${x.cantidad} × ${E(x.nombre)}</b><small>${new Date(x.creado).toLocaleString()} · ${E(who[x.usuario_id]||'Usuario')}${x.anulado?' · ANULADO':x.cantidad_original?' · corregido (era '+x.cantidad_original+')':''}${x.motivo?' · '+E(x.motivo):''}</small></div>${x.anulado||!x.producto_id?'':`<button class="pill" data-a="corr" data-id="${x.id}">Corregir</button>`}</div>`).join('')||'<p class="empty">Sin movimientos este mes.</p>';
+  $('smov').innerHTML=all.sort((a,b)=>b.id-a.id).slice(0,50).map(x=>`<div class="item"><div class="inf"><b style="${x.anulado?'text-decoration:line-through':''}">${x.tipo==='venta'?'Venta':'Entrada'} · ${x.cantidad} × ${E(x.nombre)}</b><small>${new Date(x.creado).toLocaleString()} · ${E(who[x.usuario_id]||'Usuario')}${x.anulado?' · ANULADO':x.cantidad_original?' · corregido (era '+x.cantidad_original+')':''}${x.motivo?' · '+E(x.motivo):''}</small></div>${x.anulado?'':`${x.producto_id?`<button class="pill" data-a="corr" data-id="${x.id}">Corregir</button>`:''}<button class="x" data-a="elim" data-id="${x.id}" aria-label="Eliminar movimiento" title="Eliminar por error">🗑️</button>`}</div>`).join('')||'<p class="empty">Sin movimientos este mes.</p>';
   $('stop').innerHTML=rpt.vend.slice(0,10).map(r=>`<div class="item"><div class="inf"><b>${E(r.nombre)}</b><small>${E(r.codigo)}</small></div><b>${r.u} uds · ${money(r.i)}</b></div>`).join('')||'<p class="empty">Sin ventas este mes.</p>';
   await drawLow()
  }catch(err){alert(err.message)}}
@@ -370,6 +371,11 @@ function exportCsv(){
  a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(c).join(',')).join('\n')],{type:'text/csv;charset=utf-8'}));
  a.download='orion-resumen-'+new Date().toISOString().slice(0,10)+'.csv';a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
+
+async function eliminar(id){
+ if(!confirm('¿Eliminar este movimiento por error? El stock se ajustará para revertirlo.'))return;
+ const s=await q(sb.rpc('eliminar_movimiento',{p_id:Number(id)}));
+ alert('Movimiento eliminado.'+(s!=null?' Stock actual: '+s:''));await drawStats()}
 
 async function corregir(id){
  const n=prompt('Cantidad correcta (0 = anular el movimiento):');if(n===null)return;
