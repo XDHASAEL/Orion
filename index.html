@@ -43,6 +43,7 @@ input,select{width:100%;padding:10px;background:#0d1117;border:1px solid var(--b
 .err{color:#ff7b72}
 .empty{padding:24px;text-align:center;color:var(--mut)}
 .hide{display:none!important}
+@media print{body *{visibility:hidden}#ticket,#ticket *{visibility:visible}#ticket{position:absolute;left:0;top:0;width:100%;background:#fff;color:#000;border:0}#ticket .btn{display:none}}
 
 .logo{display:flex;align-items:center;gap:12px}
 .sol{width:34px;height:34px;border-radius:50%;background:#05070a;position:relative;flex:none;box-shadow:0 0 12px 4px rgba(255,170,60,.7),0 0 28px 10px rgba(255,120,30,.35);animation:corona 4s ease-in-out infinite}
@@ -100,7 +101,7 @@ input,select{width:100%;padding:10px;background:#0d1117;border:1px solid var(--b
 
 <section class="view" id="v-home">
 <div class="top"><div><h1 class="logo"><span class="sol" aria-hidden="true"></span>Eclipse</h1><div class="st" id="who" style="text-align:left"></div></div>
-<div class="row"><button class="ic" data-a="foto" title="Buscar por foto" aria-label="Buscar por foto">📷</button><button class="ic hide" id="bstat" data-a="stats" title="Resumen" aria-label="Resumen">📊</button><button class="ic" id="bman" data-a="manage" title="Configuración" aria-label="Configuración">⚙️</button>
+<div class="row"><button class="ic" data-a="vender" title="Vender" aria-label="Vender">🛒</button><button class="ic" data-a="foto" title="Buscar por foto" aria-label="Buscar por foto">📷</button><button class="ic hide" id="bstat" data-a="stats" title="Resumen" aria-label="Resumen">📊</button><button class="ic" id="bman" data-a="manage" title="Configuración" aria-label="Configuración">⚙️</button>
 <button class="ic" data-a="out" title="Salir" aria-label="Salir">🔒</button></div></div>
 <div class="grid" id="grid"></div>
 </section>
@@ -135,6 +136,19 @@ input,select{width:100%;padding:10px;background:#0d1117;border:1px solid var(--b
 <input id="q" type="search" placeholder="Buscar por nombre, código o talla" aria-label="Buscar" style="margin-bottom:8px">
 <div class="st" id="tot"></div>
 <div class="list" id="plist"></div>
+</section>
+
+<section class="view" id="v-venta">
+<div class="top"><div><button class="link" data-a="home">‹ Inicio</button><h1>Venta</h1></div></div>
+<input id="vq" type="search" placeholder="Buscar por nombre, código o talla" aria-label="Buscar producto" style="margin-bottom:8px">
+<div class="list" id="vlist"></div>
+<div class="box" style="margin-top:16px"><b>Carrito</b>
+<div class="list" id="vcart" style="margin-top:8px"></div>
+<div class="st" id="vtot" style="text-align:right;font-size:16px;margin:10px 0"></div>
+<label for="vpay">Forma de pago</label><select id="vpay"><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option></select>
+<button class="btn" id="vcobrar">Cobrar</button>
+<button class="link" id="vlimpiar">Vaciar carrito</button></div>
+<div id="ticket" class="box hide"></div>
 </section>
 
 <section class="view" id="v-foto">
@@ -231,7 +245,12 @@ async function drawManage(){
 
 async function act(a,el){const id=el.dataset.id;try{switch(a){
  case'reload':location.reload();break;
+ case'vadd':vadd(id);break;
+ case'vmin':vmin(id);break;
  case'foto':go('foto');break;
+ case'more':await loadProds(false);break;
+ case'vender':await abrirVenta();break;
+ case'imprimir':window.print();break;
  case'home':go('home');break;
  case'manage':go('manage');break;case'stats':go('stats');break;case'csv':exportCsv();break;case'corr':await corregir(id);break;
  case'out':await salir();break;
@@ -258,25 +277,49 @@ $('f-mem').onsubmit=async e=>{e.preventDefault();
 /* ---------- Productos ---------- */
 async function openSec(id){sec=cats.find(c=>c.id===id);$('ptitle').textContent=sec.icono+' '+sec.nombre;
  $('q').value='';$('f-prod').classList.add('hide');$('ppw').classList.toggle('hide',me.rol!=='admin');$('bnew').classList.toggle('hide',!can());go('prod');await loadProds()}
-async function loadProds(){
- try{items=await q(sb.from('productos').select('*').eq('seccion_id',sec.id).order('nombre'));
-  if(me.rol==='admin'&&items.length){const pr=await q(sb.from('precios').select('producto_id,precio').in('producto_id',items.map(p=>p.id)));
-   const m=Object.fromEntries(pr.map(r=>[r.producto_id,r.precio]));items.forEach(p=>p.precio=Number(m[p.id]||0))}
+/* ---------- Productos (paginado + búsqueda en servidor) ---------- */
+const PAGE=50;let pg=0,total=0,stockTotal=0,reqId=0;
+const limpiarBusqueda=s=>s.replace(/[%,()*]/g,' ').trim();
+function baseQuery(){
+ let qb=sb.from('productos').select('*',{count:'exact'}).eq('seccion_id',sec.id);
+ const s=limpiarBusqueda($('q').value||'');
+ if(s)qb=qb.or(`nombre.ilike.*${s}*,codigo.ilike.*${s}*,tallas.ilike.*${s}*`);
+ return qb}
+async function sumarStock(){
+ let n=0,f=0;
+ for(;;){const r=await q(sb.from('productos').select('stock').eq('seccion_id',sec.id).range(f,f+999));
+  r.forEach(x=>n+=Number(x.stock)||0);if(r.length<1000)break;f+=1000}
+ return n}
+async function loadProds(reset=true){
+ const id=++reqId;
+ if(reset){pg=0;items=[];$('plist').innerHTML='<p class="empty">Cargando…</p>'}
+ try{
+  const{data,error,count}=await baseQuery().order('nombre').range(pg*PAGE,pg*PAGE+PAGE-1);
+  if(error)throw error;
+  if(id!==reqId)return;
+  if(me.rol==='admin'&&data.length){
+   const pr=await q(sb.from('precios').select('producto_id,precio').in('producto_id',data.map(p=>p.id)));
+   const m=Object.fromEntries(pr.map(r=>[r.producto_id,r.precio]));
+   data.forEach(p=>p.precio=Number(m[p.id]||0))}
+  items=reset?data:items.concat(data);
+  total=count||0;pg++;
+  if(reset)stockTotal=await sumarStock();
+  if(id!==reqId)return;
   drawProds()}
  catch(err){$('plist').innerHTML=`<p class="empty err">${E(err.message)}</p>`}}
 function drawProds(){
- const s=$('q').value.toLowerCase().trim(),w=can();
- const arr=items.filter(p=>[p.nombre,p.codigo,p.tallas].some(v=>(v||'').toLowerCase().includes(s)));
- $('tot').textContent=`${items.length} artículos · ${items.reduce((n,p)=>n+p.stock,0)} uds en total`;
- $('plist').innerHTML=arr.map(p=>`<div class="item"><img src="${E(p.foto&&/^data:image\/jpeg;base64,/.test(p.foto)?p.foto:PH)}" alt="">
-<div class="inf"><b>${E(p.nombre)}</b><small>${E(p.codigo)} · Tallas: ${E(p.tallas)}${me.rol==='admin'?' · '+money(p.precio):''}</small>
-<div class="qty ${p.stock<=2?'low':''}"><button data-a="minus" data-id="${p.id}" aria-label="Restar uno">−</button><span>Stock: ${p.stock}${p.stock<=2?' ⚠':''}</span>${w?`<button data-a="plus" data-id="${p.id}" aria-label="Sumar uno">+</button>`:''}<button data-a="nmov" data-id="${p.id}" aria-label="Cantidad">±</button></div></div>
-${w?`<button class="x ed" data-a="eprod" data-id="${p.id}" aria-label="Editar">✏️</button><button class="x" data-a="dprod" data-id="${p.id}" aria-label="Eliminar">✕</button>`:''}</div>`).join('')||'<p class="empty">Sin resultados.</p>'}
-$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(drawProds,200)};
+ const w=can();
+ $('tot').textContent=`${total} artículos · ${stockTotal} uds en total`;
+ const body=items.map(p=>`<div class="item"><img src="${E(p.foto&&/^data:image\/jpeg;base64,/.test(p.foto)?p.foto:PH)}" alt="" loading="lazy"><div class="inf"><b>${E(p.nombre)}</b><small>${E(p.codigo)} · Tallas: ${E(p.tallas)}${me.rol==='admin'?' · '+money(p.precio):''}</small><div class="qty ${p.stock<=2?'low':''}"><button data-a="minus" data-id="${p.id}" aria-label="Restar uno">−</button><span>Stock: ${p.stock}${p.stock<=2?' ⚠':''}</span>${w?`<button data-a="plus" data-id="${p.id}" aria-label="Sumar uno">+</button>`:''}<button data-a="nmov" data-id="${p.id}" aria-label="Cantidad">±</button></div></div>${w?`<button class="x ed" data-a="eprod" data-id="${p.id}" aria-label="Editar">✏️</button><button class="x" data-a="dprod" data-id="${p.id}" aria-label="Eliminar">✕</button>`:''}</div>`).join('')||'<p class="empty">Sin resultados.</p>';
+ const mas=items.length<total;
+ $('plist').innerHTML=body+(mas?`<div style="padding:12px"><button class="btn" data-a="more">Cargar más (${total-items.length} restantes)</button></div>`:'')}
+$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>loadProds(true),300)};
 
 async function mover(id,tipo,n){
  const s=await q(sb.rpc('mover_stock',{p_producto:id,p_tipo:tipo,p_cantidad:n}));
- items.find(x=>x.id===id).stock=s;drawProds()}
+ const it=items.find(x=>x.id===id);
+ if(it){stockTotal+=s-it.stock;it.stock=s}
+ drawProds()}
 
 const prep=f=>new Promise((ok,ko)=>{const u=URL.createObjectURL(f),i=new Image();
  i.onload=()=>{URL.revokeObjectURL(u);const c=$('cv'),x=c.getContext('2d'),s=Math.min(i.width,i.height);
@@ -315,7 +358,9 @@ async function drawStats(){
  }catch(err){alert(err.message)}}
 async function drawLow(){
  const t=Math.max(0,parseInt($('th').value,10)||0);
- rpt.bajo=await q(sb.from('productos').select('codigo,nombre,tallas,stock,secciones(nombre)').lte('stock',t).order('stock').order('nombre'));
+ let bajo=[],f2=0;
+ for(;;){const r=await q(sb.from('productos').select('codigo,nombre,tallas,stock,secciones(nombre)').lte('stock',t).order('stock').order('nombre').range(f2,f2+999));bajo=bajo.concat(r);if(r.length<1000)break;f2+=1000}
+ rpt.bajo=bajo;
  $('slow').innerHTML=rpt.bajo.map(p=>`<div class="item"><div class="inf"><b>${E(p.nombre)}</b><small>${E(p.codigo)} · ${E(p.secciones?.nombre||'')} · Tallas: ${E(p.tallas)}</small></div><b class="${p.stock===0?'err':''}">${p.stock===0?'AGOTADO':p.stock+' uds'}</b></div>`).join('')||'<p class="empty">Nada por debajo de ese nivel.</p>'}
 $('th').onchange=()=>drawLow().catch(e=>alert(e.message));
 function exportCsv(){
@@ -394,9 +439,73 @@ async function fotoBuscar(file){
 <b style="color:${s>=85?'#7ee787':s>=70?'#f39c12':'var(--mut)'}">${s}%</b></div>`}).join('')
  }catch(err){out.innerHTML=`<p class="empty err">${E(err.message)}</p>`}}
 
+/* ---------- Venta y ticket ---------- */
+let vprods=[];const cart=new Map();
+async function abrirVenta(){
+ vprods=await q(sb.from('productos').select('id,codigo,nombre,tallas,stock,foto,seccion_id').order('nombre'));
+ if(me.rol==='admin'){const pr=await q(sb.from('precios').select('producto_id,precio'));
+  const m=Object.fromEntries(pr.map(r=>[r.producto_id,Number(r.precio)]));vprods.forEach(p=>p.precio=m[p.id]??null)}
+ $('ticket').classList.add('hide');$('vq').value='';go('venta');drawVenta()}
+function totalCarrito(){
+ const lines=[...cart.values()];
+ if(!lines.length)return null;
+ if(me.rol!=='admin'||lines.some(l=>l.p.precio==null))return null;
+ return lines.reduce((s,l)=>s+l.n*l.p.precio,0)}
+function drawVenta(){
+ const s=$('vq').value.toLowerCase().trim();
+ const arr=vprods.filter(p=>[p.nombre,p.codigo,p.tallas].some(v=>(v||'').toLowerCase().includes(s))).slice(0,30);
+ $('vlist').innerHTML=arr.map(p=>{const en=cart.get(p.id)?.n||0,libre=p.stock-en;
+  return `<div class="item"><div class="inf"><b>${E(p.nombre)}</b><small>${E(p.codigo)} · Tallas: ${E(p.tallas)} · Stock: ${p.stock}</small></div>
+<button class="pill" data-a="vadd" data-id="${p.id}" ${libre<=0?'disabled style="opacity:.5"':''}>+ Agregar</button></div>`}).join('')||'<p class="empty">Sin resultados.</p>';
+ const lines=[...cart.values()];
+ $('vcart').innerHTML=lines.map(l=>`<div class="item"><div class="inf"><b>${E(l.p.nombre)}</b><small>${E(l.p.codigo)}${me.rol==='admin'&&l.p.precio!=null?' · '+money(l.p.precio)+' c/u':''}</small></div>
+<div class="qty"><button data-a="vmin" data-id="${l.p.id}" aria-label="Quitar uno">−</button><span>${l.n}</span><button data-a="vadd" data-id="${l.p.id}" aria-label="Sumar uno">+</button></div></div>`).join('')||'<p class="empty">Carrito vacío.</p>';
+ const t=totalCarrito();
+ $('vtot').textContent=t!=null?'Total: '+money(t):(me.rol==='admin'?'Total: falta precio en algún artículo':'Total: disponible solo para administrador');
+}
+function vadd(id){
+ const p=vprods.find(x=>x.id===id);if(!p)return;
+ const l=cart.get(id)||{p,n:0};
+ if(l.n>=p.stock)return alert('No hay más stock de este artículo.');
+ l.n++;cart.set(id,l);drawVenta()}
+function vmin(id){
+ const l=cart.get(id);if(!l)return;
+ l.n--;if(l.n<=0)cart.delete(id);drawVenta()}
+$('vq').oninput=()=>drawVenta();
+$('vlimpiar').onclick=()=>{cart.clear();drawVenta()};
+$('vcobrar').onclick=async()=>{
+ if(!cart.size)return alert('El carrito está vacío.');
+ const pay=$('vpay').value,total=totalCarrito(),lines=[...cart.values()];
+ $('vcobrar').disabled=true;
+ const hechos=[],fallos=[];
+ for(const l of lines){
+  try{const st=await q(sb.rpc('mover_stock',{p_producto:l.p.id,p_tipo:'venta',p_cantidad:l.n}));
+   l.p.stock=st;hechos.push(l);cart.delete(l.p.id)}
+  catch(err){fallos.push(`${l.p.nombre}: ${err.message}`)}}
+ $('vcobrar').disabled=false;
+ const folio=String(Date.now()).slice(-6);
+ const ticketLines=hechos.map(l=>`<div style="display:flex;justify-content:space-between;gap:8px"><span>${l.n} × ${E(l.p.nombre)} (${E(l.p.codigo)})</span><span>${me.rol==='admin'&&l.p.precio!=null?money(l.n*l.p.precio):''}</span></div>`).join('');
+ $('ticket').innerHTML=`<h1>Ticket</h1><div class="st">Folio ${folio} · ${new Date().toLocaleString()} · ${E(me.org)}</div>
+<div style="margin:12px 0">${ticketLines||'<i>Sin artículos vendidos</i>'}</div>
+${total!=null?`<b style="font-size:18px">Total: ${money(total)}</b>`:''}
+<div class="st" style="text-align:left">Pago: ${E(pay)}</div>
+${fallos.length?`<p class="st err" style="text-align:left">No se pudo vender:<br>${fallos.map(E).join('<br>')}</p>`:''}
+<button class="btn" data-a="imprimir">Imprimir</button>`;
+ $('ticket').classList.toggle('hide',!hechos.length);
+ drawVenta();
+ if(hechos.length)alert(fallos.length?'Venta parcial. Revisa el ticket.':'Venta registrada.');
+};
+
 /* ---------- Tiempo real ---------- */
 function listen(){if(ch)return;
- ch=sb.channel('inv').on('postgres_changes',{event:'*',schema:'public',table:'productos'},()=>{
-  clearTimeout(tm);tm=setTimeout(()=>{if(sec&&$('v-prod').classList.contains('on'))loadProds()},400)}).subscribe()}
+ ch=sb.channel('inv').on('postgres_changes',{event:'*',schema:'public',table:'productos'},payload=>{
+  if(!sec||!$('v-prod').classList.contains('on'))return;
+  const n=payload.new;
+  if(payload.eventType==='UPDATE'&&n&&n.seccion_id===sec.id){
+   const i=items.findIndex(p=>p.id===n.id);
+   if(i>=0){stockTotal+=Number(n.stock)-Number(items[i].stock);items[i]={...n,precio:items[i].precio};drawProds();return}
+  }
+  clearTimeout(tm);tm=setTimeout(()=>loadProds(true),400)
+ }).subscribe()}
 </script>
 </body></html>
